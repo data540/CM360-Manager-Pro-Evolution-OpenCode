@@ -91,6 +91,8 @@ interface AppContextType {
   assignCreativeToAd: (creativeId: string, adId: string, campaignId?: string, mode?: 'add' | 'replace') => Promise<{success: boolean, id?: string, error?: string}>;
   associateCreativeWithCampaign: (creativeId: string, campaignId: string) => Promise<{success: boolean, error?: string}>;
   unassignCreativeFromAd: (creativeId: string, adId: string, campaignId?: string, refreshAds?: boolean) => Promise<{success: boolean, error?: string}>;
+  /** Removes several creatives from one Ad with a single GET + PATCH. */
+  unassignCreativesFromAd: (creativeIds: string[], adId: string, campaignId?: string, refreshAds?: boolean) => Promise<{success: boolean, error?: string}>;
   isAdsLoading: boolean;
 }
 
@@ -2007,8 +2009,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
   };
 
-  const unassignCreativeFromAd = async (creativeId: string, adId: string, campaignId?: string, refreshAds = true) => {
+  const unassignCreativeFromAd = (creativeId: string, adId: string, campaignId?: string, refreshAds = true) =>
+    unassignCreativesFromAd([creativeId], adId, campaignId, refreshAds);
+
+  const unassignCreativesFromAd = async (creativeIds: string[], adId: string, campaignId?: string, refreshAds = true) => {
     if (!accessToken || !profileId) return { success: false, error: 'No connection' };
+    const removeIds = new Set(creativeIds.map(String));
     try {
       const adRes = await fetch(`/api/cm360/userprofiles/${profileId}/ads/${adId}`, {
         headers: { Authorization: `Bearer ${accessToken}` }
@@ -2023,7 +2029,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         ? adData.creativeRotation.creativeAssignments
         : (Array.isArray(adData.creativeAssignments) ? adData.creativeAssignments : []);
 
-      const nextAssignments = currentAssignments.filter((item: any) => String(item?.creativeId) !== String(creativeId));
+      const nextAssignments = currentAssignments.filter((item: any) => !removeIds.has(String(item?.creativeId)));
 
       if (nextAssignments.length === currentAssignments.length) {
         return { success: true };
@@ -2053,11 +2059,18 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        return { success: false, error: data?.error?.message || `Unassign failed (${res.status})` };
+        const message = data?.error?.message || `Unassign failed (${res.status})`;
+        // CM360 does not accept an active Ad (or a Default Ad) left without creatives.
+        return {
+          success: false,
+          error: nextAssignments.length === 0
+            ? `Ad "${adData.name || adId}" would be left without creatives (${message}). Deactivate it or assign another creative first.`
+            : message,
+        };
       }
 
       setAds((prev) => prev.map((ad) => ad.id === adId
-        ? { ...ad, creativeIds: ad.creativeIds.filter((id) => String(id) !== String(creativeId)) }
+        ? { ...ad, creativeIds: ad.creativeIds.filter((id) => !removeIds.has(String(id))) }
         : ad));
       if (refreshAds && effectiveCampaignId) await fetchAds(effectiveCampaignId);
       return { success: true };
@@ -2616,7 +2629,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       setSelectedAdvertiser, setSelectedCampaign, setSelectedAd, setCurrentView, setIsGlobalSearchActive,
       addPlacements, updateCampaignDraft, updatePlacement, updatePlacementDraft, updatePlacementName, updateAdDraft, updateCreativeDraft, updateAdName, updateCreativeName, deletePlacement, publishSelectedDrafts, publishSelectedAdDrafts, publishSelectedCreativeDrafts,
       connectionStatus, isAuthenticated, accessToken, profileId, accountId, accounts, switchAccount, user, login, loginWithToken, enterDemoMode, logout,
-      fetchAdvertisers, fetchCampaigns, fetchPlacements, fetchAds, fetchCreatives, fetchAllCreatives, fetchCreativesByIds, fetchSites, fetchLandingPages, createCampaign, updateCampaignStatus, pushCampaigns, isCampaignsLoading, pushPlacements, uploadCreative, updateCreativeStatus, copyCreative, assignCreativeToPlacement, createAd, fetchPlacementGroups, createPlacementPackage, assignCreativeToAd, associateCreativeWithCampaign, unassignCreativeFromAd, isAdsLoading
+      fetchAdvertisers, fetchCampaigns, fetchPlacements, fetchAds, fetchCreatives, fetchAllCreatives, fetchCreativesByIds, fetchSites, fetchLandingPages, createCampaign, updateCampaignStatus, pushCampaigns, isCampaignsLoading, pushPlacements, uploadCreative, updateCreativeStatus, copyCreative, assignCreativeToPlacement, createAd, fetchPlacementGroups, createPlacementPackage, assignCreativeToAd, associateCreativeWithCampaign, unassignCreativeFromAd, unassignCreativesFromAd, isAdsLoading
     }}>
       {children}
     </AppContext.Provider>

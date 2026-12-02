@@ -60,7 +60,7 @@ const CreativeGrid: React.FC = () => {
     assignCreativeToAd,
     associateCreativeWithCampaign,
     createAd,
-    unassignCreativeFromAd,
+    unassignCreativesFromAd,
     creativesDrafts,
     fetchLandingPages
   } = useApp();
@@ -1537,25 +1537,44 @@ const CreativeGrid: React.FC = () => {
     setIsUnassigningCreatives(true);
     setToast({ show: true, type: 'loading', message: `Unassigning ${creativeIds.length} creative(s)...` });
 
-    const nextAssignments = Object.fromEntries(
-      Object.entries(assignmentAdIdsByCreative).map(([id, adIds]) => [id, [...adIds]])
+    const nextAssignments: Record<string, string[]> = Object.fromEntries(
+      Object.entries(assignmentAdIdsByCreative as Record<string, string[]>).map(([id, adIds]) => [id, [...adIds]])
     );
     const failedCreativeIds = new Set<string>();
     let removedAssignments = 0;
     let lastError = '';
 
-    for (const creativeId of creativeIds) {
-      for (const adId of [...(nextAssignments[creativeId] || [])]) {
-        const result = await unassignCreativeFromAd(creativeId, adId, undefined, false);
-        if (result.success) {
-          nextAssignments[creativeId] = nextAssignments[creativeId].filter((id) => id !== adId);
-          removedAssignments++;
-        } else {
-          failedCreativeIds.add(creativeId);
-          lastError = result.error || 'CM360 rejected an unassignment.';
-        }
+    // One GET + PATCH per Ad (removing all its selected creatives at once), several Ads in parallel.
+    // Each Ad is written by a single task, so parallel writes never overwrite each other.
+    const creativesByAd = new Map<string, string[]>();
+    for (const creativeId of creativeIds as string[]) {
+      for (const adId of nextAssignments[creativeId] || []) {
+        creativesByAd.set(adId, [...(creativesByAd.get(adId) || []), creativeId]);
       }
     }
+    const adQueue = [...creativesByAd.entries()];
+    const totalAds = adQueue.length;
+    let doneAds = 0;
+    const UNASSIGN_CONCURRENCY = 5;
+
+    const worker = async () => {
+      for (let next = adQueue.shift(); next; next = adQueue.shift()) {
+        const [adId, adCreativeIds] = next;
+        const result = await unassignCreativesFromAd(adCreativeIds, adId, undefined, false);
+        if (result.success) {
+          for (const creativeId of adCreativeIds) {
+            nextAssignments[creativeId] = nextAssignments[creativeId].filter((id) => id !== adId);
+          }
+          removedAssignments += adCreativeIds.length;
+        } else {
+          adCreativeIds.forEach((id) => failedCreativeIds.add(id));
+          lastError = result.error || 'CM360 rejected an unassignment.';
+        }
+        doneAds++;
+        setToast({ show: true, type: 'loading', message: `Unassigning ${creativeIds.length} creative(s)... ${doneAds}/${totalAds} Ads` });
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(UNASSIGN_CONCURRENCY, totalAds) }, worker));
 
     setAssignmentAdIdsByCreative(nextAssignments);
     setSelectedCreativeIds(failedCreativeIds);
