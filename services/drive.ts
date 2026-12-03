@@ -4,6 +4,7 @@
 // The agency folder lives in a shared drive, so every call needs the `supportsAllDrives` flags.
 
 import { DRIVE_FOLDER_MIME, DriveEntry, isJunkFolder } from './driveFolders';
+import { sessionTokenFor } from './session';
 
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
 const TOKEN_STORAGE_KEY = 'drive_token';
@@ -33,6 +34,8 @@ export const clearDriveToken = () => {
 
 /** Returns a valid Drive token, opening Google's consent popup only when there is none. */
 export const getDriveToken = (clientId: string): Promise<string> => {
+  const fromSession = sessionTokenFor(DRIVE_SCOPE);
+  if (fromSession) return Promise.resolve(fromSession);
   const stored = readStoredToken();
   if (stored) return Promise.resolve(stored);
 

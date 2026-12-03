@@ -2,6 +2,7 @@
 // The DV360 scope is requested on demand, separately from the CM360 login.
 
 import { DvCreative, DvInsertionOrder, DvLineItem } from './traffickingAudit';
+import { sessionTokenFor } from './session';
 
 const DV360_SCOPE = 'https://www.googleapis.com/auth/display-video';
 const TOKEN_STORAGE_KEY = 'dv360_token';
@@ -43,6 +44,8 @@ export const clearDv360Token = () => {
 
 /** Returns a valid DV360 token, opening Google's consent popup only when there is none. */
 export const getDv360Token = (clientId: string): Promise<string> => {
+  const fromSession = sessionTokenFor(DV360_SCOPE);
+  if (fromSession) return Promise.resolve(fromSession);
   const stored = readStoredToken();
   if (stored) return Promise.resolve(stored);
 

@@ -3,6 +3,7 @@ import React, { createContext, useContext, useState, ReactNode, useEffect } from
 import { Advertiser, Campaign, Placement, Creative, Ad, ViewType, Site, Status } from '../types';
 import { MOCK_ADVERTISERS, MOCK_CAMPAIGNS, MOCK_PLACEMENTS, MOCK_CREATIVES, MOCK_SITES, getForcedDefaultAdLanding, DEFAULT_CLIENT_ID } from '../constants';
 import { localDateTimeToIso, scheduleCreativeInAds } from '../services/creativeSchedule';
+import { endSession, exchangeCode, readSessionToken, REFRESH_MARGIN_MS, refreshSession, SESSION_SCOPES, type SessionToken } from '../services/session';
 
 interface UserProfile {
   name: string;
@@ -272,14 +273,75 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     checkGsi();
   }, []);
 
-  useEffect(() => {
-    // Sesiones guardadas antes de que existiera el soporte multi-cuenta no tienen
-    // 'accounts' en localStorage; lo recuperamos al arrancar sin forzar un nuevo login.
-    if (accessToken && accounts.length === 0) {
-      syncAccounts(accessToken);
+  // Long-lived session (api/_auth.ts): null = not known yet, false = server not configured
+  // (then the app keeps the old 1-hour GIS token login).
+  const [serverSession, setServerSession] = useState<boolean | null>(null);
+  const [sessionExpiresAt, setSessionExpiresAt] = useState<number | null>(() => readSessionToken()?.expiresAt ?? null);
+
+  /** Swaps in a renewed access token without touching the chosen profile or the loaded data. */
+  const applySessionToken = (session: SessionToken) => {
+    setAccessToken(session.token);
+    setSessionExpiresAt(session.expiresAt);
+    try {
+      localStorage.setItem('cm360_token', session.token);
+    } catch {
+      // ignore storage errors
     }
+  };
+
+  /** New access token from the session cookie. True when the app has a usable token again. */
+  const renewSession = async (): Promise<boolean> => {
+    const result = await refreshSession();
+    if (result.ok) {
+      setServerSession(true);
+      if (isAuthenticatedRef.current) applySessionToken(result.session);
+      else await handleAuthSuccess(result.session.token);
+      return true;
+    }
+    if (result.reason === 'not_configured') setServerSession(false);
+    else if (result.reason === 'no_session') setServerSession(true);
+    return false;
+  };
+
+  const isAuthenticatedRef = React.useRef(isAuthenticated);
+  isAuthenticatedRef.current = isAuthenticated;
+
+  useEffect(() => {
+    (async () => {
+      // A token still valid for a while is used as is; otherwise (or with no login at all)
+      // the session cookie gives a new one, so the user does not see the login screen.
+      const stored = readSessionToken();
+      if (stored && stored.expiresAt - Date.now() > REFRESH_MARGIN_MS) {
+        setServerSession(true);
+      } else if (await renewSession()) {
+        return;
+      }
+      // Sesiones guardadas antes de que existiera el soporte multi-cuenta no tienen
+      // 'accounts' en localStorage; lo recuperamos al arrancar sin forzar un nuevo login.
+      const token = getLocalStorageItem('cm360_token');
+      if (token && getStoredAccounts().length === 0) syncAccounts(token);
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Renew the access token a few minutes before it expires, and right away when the tab comes
+  // back after the computer slept past that moment (timers do not run while it sleeps).
+  useEffect(() => {
+    if (!sessionExpiresAt || !isAuthenticated) return;
+    const renewIfDue = () => {
+      if (sessionExpiresAt - Date.now() <= REFRESH_MARGIN_MS) renewSession();
+    };
+    const timer = window.setTimeout(renewIfDue, Math.max(0, sessionExpiresAt - Date.now() - REFRESH_MARGIN_MS));
+    const onVisible = () => { if (document.visibilityState === 'visible') renewIfDue(); };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', renewIfDue);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', renewIfDue);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionExpiresAt, isAuthenticated]);
 
   const handleAuthSuccess = async (token: string): Promise<{success: boolean, error?: string}> => {
     setConnectionStatus('Connecting');
@@ -390,9 +452,13 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         headers: { Authorization: `Bearer ${token}` }
       });
       if (res.status === 401) {
-        // El access token guardado de una sesión anterior ha caducado.
-        // Forzamos logout para que se muestre la pantalla de login y el
-        // usuario obtenga un token nuevo (con él se repuebla 'accounts').
+        // El access token guardado ha caducado: primero se renueva con la sesión larga; solo si
+        // no la hay se cierra sesión para que el usuario vuelva a entrar.
+        const renewed = await refreshSession();
+        if (renewed.ok) {
+          applySessionToken(renewed.session);
+          return syncAccounts(renewed.session.token);
+        }
         console.warn("⚠️ Token caducado al sincronizar cuentas CM360. Cerrando sesión.");
         logout();
         return;
@@ -2174,6 +2240,56 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   const login = (customClientId?: string) => {
+    // Long-lived session: authorization-code flow, the server keeps the refresh token. Only for
+    // the app's own OAuth client (its secret is the one on the server).
+    const oauth2 = (window as any).google?.accounts?.oauth2;
+    const ownClient = !customClientId && !localStorage.getItem('cm360_custom_client_id');
+    if (serverSession !== false && ownClient && oauth2?.initCodeClient) {
+      let email = '';
+      try {
+        email = JSON.parse(localStorage.getItem('cm360_user') || '{}').email || '';
+      } catch {
+        // ignore
+      }
+      const codeClient = oauth2.initCodeClient({
+        client_id: DEFAULT_CLIENT_ID,
+        scope: SESSION_SCOPES,
+        ux_mode: 'popup',
+        ...(email ? { login_hint: email } : { select_account: true }),
+        callback: async (response: any) => {
+          if (response.error || !response.code) {
+            window.dispatchEvent(new CustomEvent('cm360_auth_error', { detail: `Google no concedió el acceso (${response.error || 'sin código'}).` }));
+            return;
+          }
+          setConnectionStatus('Connecting');
+          const result = await exchangeCode(response.code);
+          if (result.ok) {
+            setServerSession(true);
+            setSessionExpiresAt(result.session.expiresAt);
+            await handleAuthSuccess(result.session.token);
+            return;
+          }
+          setConnectionStatus('Disconnected');
+          if (result.reason === 'not_configured') {
+            setServerSession(false);
+            window.dispatchEvent(new CustomEvent('cm360_auth_error', { detail: 'El inicio de sesión largo no está configurado en el servidor. Pulsa de nuevo en Entrar con Google.' }));
+          } else if (result.reason === 'no_refresh_token') {
+            window.dispatchEvent(new CustomEvent('cm360_auth_error', {
+              detail: 'Google ha renovado los permisos para que la sesión dure días. Pulsa otra vez en Entrar con Google y acepta los permisos (solo esta vez).',
+            }));
+          } else {
+            window.dispatchEvent(new CustomEvent('cm360_auth_error', { detail: `No se pudo iniciar la sesión (${result.detail || 'error'}).` }));
+          }
+        },
+        error_callback: (err: any) => {
+          setConnectionStatus('Disconnected');
+          window.dispatchEvent(new CustomEvent('cm360_auth_error', { detail: `Ventana de Google cerrada o bloqueada (${err?.type || 'error'}).` }));
+        },
+      });
+      codeClient.requestCode();
+      return;
+    }
+
     const client = customClientId ? initGsi(customClientId) : tokenClient;
     if (client) {
       try {
@@ -2199,7 +2315,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setAds([]);
     setSelectedAd(null);
     setConnectionStatus('Disconnected');
+    setSessionExpiresAt(null);
     localStorage.clear();
+    endSession();
   };
 
   const addPlacements = (newPlacements: Placement[]) => setPlacements(prev => [...prev, ...newPlacements]);

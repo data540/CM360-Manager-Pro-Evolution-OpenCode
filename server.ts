@@ -6,6 +6,7 @@ import { createServer as createViteServer } from "vite";
 import cors from "cors";
 import { handleQuantcastGraphql } from "./api/_quantcast";
 import { handleQcNativeCloud } from "./api/_qcNativeCloud";
+import { handleAuth } from "./api/_auth";
 import {
   getRunState,
   hasSession,
@@ -125,6 +126,8 @@ async function startServer() {
   // Quantcast is NOT a dumb proxy: it holds its own secret and checks the caller first (see api/_quantcast.ts).
   app.use("/api/quantcast/graphql", (req, res) => handleQuantcastGraphql(req, res));
   app.use("/api/qc-native-cloud", (req, res) => handleQcNativeCloud(req, res));
+  // Long-lived Google session (refresh token in an encrypted httpOnly cookie, see api/_auth.ts).
+  app.use("/api/auth", (req, res) => handleAuth(req, res));
 
   // Quantcast native runner: drives a real Chrome with the user's Quantcast session, so it only
   // answers this machine (the server listens on 0.0.0.0) and this app's own origin (cors() above
