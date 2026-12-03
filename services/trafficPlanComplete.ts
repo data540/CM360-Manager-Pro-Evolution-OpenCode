@@ -16,6 +16,8 @@ export interface CompleteOptions {
   uploadDate: Date;
   /** Sites whose placements are trafficked. Undefined = every site of the campaign; an empty set = none. */
   siteIds?: Set<string>;
+  /** Placements trafficked, within the selected sites. Undefined = all of them; an empty set = none. */
+  placementIds?: Set<string>;
   /** Also put the creatives in the Default Ads of each placement. */
   setAsDefault: boolean;
   /** Create a Default Ad on matched placements that have none (needs `setAsDefault`). */
@@ -144,7 +146,8 @@ export const buildCompletePlan = (input: CompletePlanInput): CompletePlan => {
 
   const siteName = new Map(sites.map((s) => [s.id, s.name]));
   const inSites = (p: PlanPlacement) => !options.siteIds || options.siteIds.has(p.siteId);
-  const candidatePlacements = placements.filter((p) => p.active && inSites(p));
+  const inPlacements = (p: PlanPlacement) => !options.placementIds || options.placementIds.has(p.id);
+  const candidatePlacements = placements.filter((p) => p.active && inSites(p) && inPlacements(p));
   const dateToken = options.includeDate ? formatDateToken(options.uploadDate) : '';
   const countryRules = (options.trackingRules || []).filter((r) => r.country && r.country === input.folderMarket?.code);
   const landingFor = (p: PlanPlacement) => {
@@ -334,6 +337,23 @@ export const buildCompletePlan = (input: CompletePlanInput): CompletePlan => {
       }
     }
     rows.push(row);
+  });
+
+  // In CM360 the creatives live in the Ad, not in the placement: an existing Ad that also serves
+  // active placements left out of the selection changes there too.
+  const chosen = new Set(candidatePlacements.map((p) => p.id));
+  const activeById = new Map(placements.filter((p) => p.active).map((p) => [p.id, p]));
+  actionsByAd.forEach((action) => {
+    const ad = ads.find((a) => a.id === action.adId);
+    const others = (ad?.placementIds || []).filter((id) => !chosen.has(id) && activeById.has(id));
+    if (others.length === 0) return;
+    const names = others.slice(0, 3).map((id) => activeById.get(id)!.name).join(', ');
+    issues.push({
+      severity: 'warning',
+      code: 'shared_ad',
+      message: `El Ad «${action.adName}» también sirve ${others.length} placement${others.length !== 1 ? 's' : ''} que no has elegido (${names}${others.length > 3 ? '…' : ''}): sus creatividades cambiarán también allí.`,
+      adId: action.adId,
+    });
   });
 
   // Supports of this country in the tracking file. The support must be named exactly as in CM360

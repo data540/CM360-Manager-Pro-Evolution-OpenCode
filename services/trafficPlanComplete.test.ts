@@ -102,6 +102,29 @@ test('site selection limits the placements; unmatched files are left out', () =>
   assert.deepEqual(plan.extraFiles.map((f) => f.fileName), ['navidad_160x600.jpg']);
 });
 
+test('placement selection limits the placements, inside the selected sites', () => {
+  const plan = buildCompletePlan(input({
+    placements: [P300, P728, P300_S2],
+    options: options({ placementIds: new Set(['p2', 'p3']), siteIds: new Set(['s1']) }),
+  }));
+  assert.deepEqual(plan.rows.map((r) => r.placement.id), ['p2']);
+  assert.deepEqual(plan.extraFiles.map((f) => f.fileName), ['navidad_300x250.jpg']);
+  assert.deepEqual(buildCompletePlan(input({ options: options({ placementIds: new Set() }) })).rows, []);
+});
+
+test('an existing Ad that also serves unchosen placements is warned about', () => {
+  const plan = buildCompletePlan(input({
+    placements: [P300, P728, P300_S2],
+    ads: [ad('a1', ['p1', 'p3'])],
+    options: options({ placementIds: new Set(['p1']), setAsDefault: false }),
+  }));
+  const shared = plan.issues.filter((i) => i.code === 'shared_ad');
+  assert.equal(shared.length, 1);
+  assert.match(shared[0].message, /también sirve 1 placement que no has elegido \(ae-es_kpi360_navidad_2026_dis_prs_site2/);
+  const all = buildCompletePlan(input({ placements: [P300, P300_S2], ads: [ad('a1', ['p1', 'p3'])] }));
+  assert.ok(!all.issues.some((i) => i.code === 'shared_ad'));
+});
+
 test('an Ad shared by several placements is updated once with all their files', () => {
   const plan = buildCompletePlan(input({ ads: [ad('a1', ['p1', 'p2'])], options: options({ setAsDefault: false }) }));
   assert.equal(plan.actions.length, 1);

@@ -26,6 +26,87 @@ const SideBadge: React.FC<{ side?: Side; name: string }> = ({ side, name }) =>
     </span>
   ) : null;
 
+/** Words of the search that must all appear in the placement name or its site. */
+export const matchesPlacementSearch = (search: string, name: string, siteName = '') => {
+  const haystack = `${name} ${siteName}`.toLowerCase();
+  return search.toLowerCase().split(/\s+/).filter(Boolean).every((word) => haystack.includes(word));
+};
+
+/**
+ * Placements of the chosen sites that get creatives. `selected` undefined = all of them;
+ * "Todos" / "Ninguno" act on the placements the search shows.
+ */
+const PlacementPicker: React.FC<{
+  placements: PlanPlacement[];
+  allIds: string[];
+  siteNames: Map<string, string>;
+  selected?: Set<string>;
+  search: string;
+  onSearch: (value: string) => void;
+  onChange: (ids: Set<string> | undefined) => void;
+}> = ({ placements, allIds, siteNames, selected, search, onSearch, onChange }) => {
+  const [open, setOpen] = useState(false);
+  const isOn = (id: string) => !selected || selected.has(id);
+  const visible = placements
+    .filter((p) => matchesPlacementSearch(search, p.name, siteNames.get(p.siteId)))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const chosenCount = placements.filter((p) => isOn(p.id)).length;
+  const update = (ids: string[], on: boolean) => {
+    const next = new Set(selected ?? allIds);
+    ids.forEach((id) => (on ? next.add(id) : next.delete(id)));
+    onChange(allIds.every((id) => next.has(id)) ? undefined : next);
+  };
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <span className="text-[10px] uppercase font-bold tracking-widest text-slate-500">Placements</span>
+        <span className={`text-xs ${chosenCount === 0 && placements.length > 0 ? 'text-amber-400' : 'text-slate-300'}`}>
+          {selected ? `${chosenCount} de ${placements.length} elegidos` : `Todos (${placements.length})`}
+        </span>
+        <button type="button" onClick={() => setOpen((v) => !v)} className="text-xs font-semibold text-teal-400 hover:text-teal-300">
+          {open ? 'Ocultar lista' : 'Elegir placements'}
+        </button>
+        {selected && (
+          <button type="button" onClick={() => onChange(undefined)} className="text-xs text-slate-400 hover:text-slate-200">
+            Volver a todos
+          </button>
+        )}
+        {chosenCount === 0 && placements.length > 0 && <span className="text-xs text-amber-400">Elige al menos un placement para traficar.</span>}
+      </div>
+      {open && (
+        <div className="rounded-lg border border-slate-800 bg-slate-950/60">
+          <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 p-2">
+            <input
+              value={search}
+              onChange={(e) => onSearch(e.target.value)}
+              placeholder="Buscar placement por nombre…"
+              className="min-w-[220px] flex-1 bg-slate-950 border border-slate-700 rounded-md py-1 px-2.5 text-xs text-slate-200 placeholder:text-slate-600 focus:outline-none focus:border-teal-500"
+            />
+            <button type="button" onClick={() => update(visible.map((p) => p.id), true)} disabled={visible.length === 0} className="text-xs font-semibold text-teal-400 hover:text-teal-300 disabled:opacity-40">
+              Todos{search ? ' los mostrados' : ''}
+            </button>
+            <button type="button" onClick={() => update(visible.map((p) => p.id), false)} disabled={visible.length === 0} className="text-xs font-semibold text-slate-400 hover:text-slate-200 disabled:opacity-40">
+              Ninguno{search ? ' de los mostrados' : ''}
+            </button>
+          </div>
+          <div className="max-h-64 overflow-y-auto py-1">
+            {visible.length === 0 && <p className="px-3 py-2 text-xs text-slate-500">Ningún placement coincide con la búsqueda.</p>}
+            {visible.map((p) => (
+              <label key={p.id} className="flex cursor-pointer select-none items-center gap-2 px-3 py-1 text-xs hover:bg-slate-800/40">
+                <input type="checkbox" checked={isOn(p.id)} onChange={(e) => update([p.id], e.target.checked)} />
+                <span className="min-w-0 flex-1 truncate font-mono text-slate-200" title={p.name}>{p.name}</span>
+                <span className="shrink-0 font-mono text-slate-500">{p.size}</span>
+                <span className="w-28 shrink-0 truncate text-right text-slate-500">{siteNames.get(p.siteId) || p.siteId}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
 const LAST_LINK_KEY = 'traffic_folder_last_link';
 
 const readLastLink = () => {
@@ -881,6 +962,9 @@ const TrafficFromFolder: React.FC = () => {
   const [defaultModeC, setDefaultModeC] = useState<'replace' | 'add'>('replace');
   const [standardModeC, setStandardModeC] = useState<'replace' | 'add'>('add');
   const [siteSelectionsC, setSiteSelectionsC] = useState<Record<string, Set<string>>>({});
+  // No entry = every placement of the chosen sites. Tied to the campaign it was made for.
+  const [placementSelectionsC, setPlacementSelectionsC] = useState<Record<string, { campaignId: string; ids: Set<string> }>>({});
+  const [placementSearchC, setPlacementSearchC] = useState<Record<string, string>>({});
   const [defaultSetKeysC, setDefaultSetKeysC] = useState<Record<string, string>>({});
   const [creativeDatesC, setCreativeDatesC] = useState<Record<string, Record<string, CreativeDates>>>({});
   const [completeExecLogs, setCompleteExecLogs] = useState<Record<string, CompleteExecutionLog>>({});
@@ -979,6 +1063,8 @@ const TrafficFromFolder: React.FC = () => {
     setFullExecLogs({});
     setCompleteExecLogs({});
     setSiteSelectionsC({});
+    setPlacementSelectionsC({});
+    setPlacementSearchC({});
     setDefaultSetKeysC({});
     setCreativeDatesC({});
     setConfirmKey(null);
@@ -1148,6 +1234,7 @@ const TrafficFromFolder: React.FC = () => {
           includeDate: includeDateC,
           uploadDate,
           siteIds: siteSelectionsC[key],
+          placementIds: placementSelectionsC[key]?.campaignId === campaign.id ? placementSelectionsC[key].ids : undefined,
           setAsDefault: setAsDefaultC,
           createMissingDefaultAds: setAsDefaultC && createMissingDefaultC,
           defaultMode: defaultModeC,
@@ -1159,7 +1246,7 @@ const TrafficFromFolder: React.FC = () => {
       });
     });
     return out;
-  }, [folder, groupStates, campaignsByAdvertiser, trafficMode, namingPrefix, namingSuffix, includeDateC, siteSelectionsC,
+  }, [folder, groupStates, campaignsByAdvertiser, trafficMode, namingPrefix, namingSuffix, includeDateC, siteSelectionsC, placementSelectionsC,
     setAsDefaultC, createMissingDefaultC, defaultModeC, standardModeC, defaultSetKeysC, mergedTracking, creativeDatesC]);
 
   const runCompleteExecution = async (group: CountryGroup, plan: CompletePlan) => {
@@ -1641,6 +1728,18 @@ const TrafficFromFolder: React.FC = () => {
                                   <span className="text-xs text-amber-400">Elige al menos un site para traficar.</span>
                                 )}
                               </div>
+                              <PlacementPicker
+                                placements={state.data.placements.filter((p) => p.active && (!siteSelection || siteSelection.has(p.siteId)))}
+                                allIds={state.data.placements.filter((p) => p.active).map((p) => p.id)}
+                                siteNames={siteNames}
+                                selected={placementSelectionsC[key]?.campaignId === state.campaignId ? placementSelectionsC[key].ids : undefined}
+                                search={placementSearchC[key] || ''}
+                                onSearch={(value) => setPlacementSearchC((prev) => ({ ...prev, [key]: value }))}
+                                onChange={(ids) => setPlacementSelectionsC((prev) => {
+                                  const { [key]: _current, ...rest } = prev;
+                                  return ids ? { ...rest, [key]: { campaignId: state.campaignId || '', ids } } : rest;
+                                })}
+                              />
                               {planC && setAsDefaultC && planC.needsSetChoice && planC.sets.length > 1 && (
                                 <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
                                   <span className="text-[10px] uppercase font-bold tracking-widest text-slate-500">Juego para el Default</span>

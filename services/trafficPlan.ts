@@ -68,7 +68,8 @@ export type PlanIssueCode =
   | 'mixed_size_ad'
   | 'tracking_support_mismatch'
   | 'creative_dates'
-  | 'brand_day';
+  | 'brand_day'
+  | 'shared_ad';
 
 export interface PlanIssue {
   severity: 'error' | 'warning';
