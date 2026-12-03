@@ -910,7 +910,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       
       // We use the local proxy to avoid CORS issues.
       // The proxy forwards the request to Google.
-      const res = await fetch(`/api/cm360/userprofiles/${profileId}/campaigns/${campaignId}?updateMask=archived`, {
+      const res = await fetch(`/api/cm360/userprofiles/${profileId}/campaigns?id=${encodeURIComponent(campaignId)}`, {
         method: 'PATCH',
         headers: {
           'Authorization': `Bearer ${accessToken}`,
@@ -1005,10 +1005,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         }
 
         const attempts: Array<{ url: string; method: 'PATCH' | 'PUT' }> = [
-          {
-            url: `/api/cm360/userprofiles/${profileId}/campaigns/${campaignId}?updateMask=${encodeURIComponent(updateMask.join(','))}`,
-            method: 'PATCH'
-          },
           {
             url: `/api/cm360/userprofiles/${profileId}/campaigns?id=${encodeURIComponent(campaignId)}`,
             method: 'PATCH'
@@ -1361,7 +1357,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     for (const id of creativeIds) {
       try {
         // We use the local proxy to avoid CORS issues.
-        const res = await fetch(`/api/cm360/userprofiles/${profileId}/creatives/${id}?updateMask=active`, {
+        const res = await fetch(`/api/cm360/userprofiles/${profileId}/creatives?id=${encodeURIComponent(id)}`, {
           method: 'PATCH',
           headers: {
             Authorization: `Bearer ${accessToken}`,
@@ -1405,11 +1401,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     for (const item of items) {
       try {
         const attempts: Array<{ url: string; body: any; label: string }> = [
-          {
-            url: `/api/cm360/userprofiles/${profileId}/creatives/${item.id}?updateMask=name`,
-            body: { id: item.id, name: item.name },
-            label: 'patch.byPath',
-          },
           {
             url: `/api/cm360/userprofiles/${profileId}/creatives?id=${encodeURIComponent(item.id)}`,
             body: { id: item.id, name: item.name },
@@ -2478,7 +2469,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
         if (baseMask.length > 0) {
           attempts.push({
-            url: `/api/cm360/userprofiles/${profileId}/creatives/${id}?updateMask=${encodeURIComponent(baseMask.join(','))}`,
+            // CM360 v5 patches by query (`creatives?id=`); `creatives/{id}` only exists for GET.
+            url: `/api/cm360/userprofiles/${profileId}/creatives?id=${encodeURIComponent(id)}`,
             body: baseBody
           });
         }
