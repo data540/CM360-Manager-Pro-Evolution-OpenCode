@@ -102,6 +102,10 @@ const CreativeGrid: React.FC = () => {
   const [isLoadingPlacementCreatives, setIsLoadingPlacementCreatives] = useState(false);
   const [selectedCreativeIds, setSelectedCreativeIds] = useState<Set<string>>(new Set());
   const [assignmentAdIdsByCreative, setAssignmentAdIdsByCreative] = useState<Record<string, string[]>>({});
+  /** Ads matched by the last "Cargar" (campaign + site + placement + ad filters). */
+  const [filterScopeAdIds, setFilterScopeAdIds] = useState<Set<string>>(new Set());
+  /** Placements allowed by the last "Cargar" (site + placement filters); null = all of the campaign. */
+  const [filterScopePlacementIds, setFilterScopePlacementIds] = useState<Set<string> | null>(null);
   const [isLoadingAssignments, setIsLoadingAssignments] = useState(false);
   const [isUnassigningCreatives, setIsUnassigningCreatives] = useState(false);
 
@@ -1262,6 +1266,13 @@ const CreativeGrid: React.FC = () => {
   // from shared `ads` state races with other campaign fetches and can leave the table empty.
   const filterResolvedCreativeIds = appliedCreativeIds;
 
+  // With filters loaded, a creative's assignments (badge, count and Unassign) are only the
+  // ones in the filtered Ads; CM360 also returns its Ads in other sites and campaigns.
+  const assignedAdIdsInScope = (creativeId: string): string[] => {
+    const adIds = assignmentAdIdsByCreative[creativeId] || [];
+    return filterResolvedCreativeIds ? adIds.filter((adId) => filterScopeAdIds.has(String(adId))) : adIds;
+  };
+
   const creativesForDisplay = React.useMemo(() => {
     const byId = new Map(creatives.map((creative) => [String(creative.id), creative]));
     filterLoadedCreatives.forEach((creative) => byId.set(String(creative.id), creative));
@@ -1458,6 +1469,12 @@ const CreativeGrid: React.FC = () => {
         (placementIds.size === 0 || ad.placementIds.some((pid) => placementIds.has(pid)))
       );
       const creativeIds = Array.from(new Set(relevantAds.flatMap((ad) => ad.creativeIds)));
+      setFilterScopeAdIds(new Set(relevantAds.map((ad) => String(ad.id))));
+      setFilterScopePlacementIds(siteIds.size > 0 || placementIds.size > 0
+        ? new Set(filterCampaignPlacements
+          .filter((p) => (siteIds.size === 0 || siteIds.has(p.siteId)) && (placementIds.size === 0 || placementIds.has(p.id)))
+          .map((p) => String(p.id)))
+        : null);
 
       if (creativeIds.length > 0) {
         const fetchedCreatives = await fetchCreativesByIds(creativeIds);
@@ -1529,10 +1546,13 @@ const CreativeGrid: React.FC = () => {
   };
 
   const handleUnassignSelectedCreatives = async () => {
-    const creativeIds = Array.from(selectedCreativeIds).filter((id) => (assignmentAdIdsByCreative[id] || []).length > 0);
+    const creativeIds = (Array.from(selectedCreativeIds) as string[]).filter((id) => assignedAdIdsInScope(id).length > 0);
     if (creativeIds.length === 0 || isUnassigningCreatives) return;
-    const assignmentCount = creativeIds.reduce((total, id) => total + assignmentAdIdsByCreative[id].length, 0);
-    if (!window.confirm(`Unassign ${creativeIds.length} creative(s) from ${assignmentCount} Ad assignment(s)?`)) return;
+    const assignmentCount = creativeIds.reduce((total, id) => total + assignedAdIdsInScope(id).length, 0);
+    const scopeNote = filterResolvedCreativeIds
+      ? '\n\nOnly the Ads matching the loaded filters (campaign / site / placements / ads) are changed.'
+      : '\n\nNo filters loaded: the creatives are removed from ALL their Ads in CM360.';
+    if (!window.confirm(`Unassign ${creativeIds.length} creative(s) from ${assignmentCount} Ad assignment(s)?${scopeNote}`)) return;
 
     setIsUnassigningCreatives(true);
     setToast({ show: true, type: 'loading', message: `Unassigning ${creativeIds.length} creative(s)...` });
@@ -1547,8 +1567,8 @@ const CreativeGrid: React.FC = () => {
     // One GET + PATCH per Ad (removing all its selected creatives at once), several Ads in parallel.
     // Each Ad is written by a single task, so parallel writes never overwrite each other.
     const creativesByAd = new Map<string, string[]>();
-    for (const creativeId of creativeIds as string[]) {
-      for (const adId of nextAssignments[creativeId] || []) {
+    for (const creativeId of creativeIds) {
+      for (const adId of assignedAdIdsInScope(creativeId)) {
         creativesByAd.set(adId, [...(creativesByAd.get(adId) || []), creativeId]);
       }
     }
@@ -1556,16 +1576,29 @@ const CreativeGrid: React.FC = () => {
     const totalAds = adQueue.length;
     let doneAds = 0;
     const UNASSIGN_CONCURRENCY = 5;
+    // Ads shared with placements outside the filter: placements detached / Ads left untouched.
+    const detachedAdIds = new Set<string>();
+    let detachedPlacements = 0;
+    const skippedAds: string[] = [];
+    const scopePlacementIds = filterResolvedCreativeIds ? filterScopePlacementIds ?? undefined : undefined;
 
     const worker = async () => {
       for (let next = adQueue.shift(); next; next = adQueue.shift()) {
         const [adId, adCreativeIds] = next;
-        const result = await unassignCreativesFromAd(adCreativeIds, adId, undefined, false);
-        if (result.success) {
+        const result = await unassignCreativesFromAd(adCreativeIds, adId, undefined, false, scopePlacementIds);
+        if (result.success && result.detachedPlacements) {
+          // The creatives stay in the Ad for its other placements; the Ad just leaves the filter.
+          detachedAdIds.add(adId);
+          detachedPlacements += result.detachedPlacements;
+          removedAssignments += adCreativeIds.length;
+        } else if (result.success) {
           for (const creativeId of adCreativeIds) {
             nextAssignments[creativeId] = nextAssignments[creativeId].filter((id) => id !== adId);
           }
           removedAssignments += adCreativeIds.length;
+        } else if (result.skipped) {
+          adCreativeIds.forEach((id) => failedCreativeIds.add(id));
+          skippedAds.push(result.error || adId);
         } else {
           adCreativeIds.forEach((id) => failedCreativeIds.add(id));
           lastError = result.error || 'CM360 rejected an unassignment.';
@@ -1577,22 +1610,28 @@ const CreativeGrid: React.FC = () => {
     await Promise.all(Array.from({ length: Math.min(UNASSIGN_CONCURRENCY, totalAds) }, worker));
 
     setAssignmentAdIdsByCreative(nextAssignments);
+    if (detachedAdIds.size > 0) {
+      setFilterScopeAdIds((prev) => new Set(Array.from(prev).filter((id: string) => !detachedAdIds.has(id))));
+    }
     setSelectedCreativeIds(failedCreativeIds);
     setIsUnassigningCreatives(false);
 
+    const detachedNote = detachedAdIds.size > 0
+      ? ` ${detachedAdIds.size} Ad(s) also serve placements outside the filter: only their ${detachedPlacements} filtered placement(s) were taken out of the Ad, the rest keep the creative.`
+      : '';
     if (failedCreativeIds.size === 0) {
       setToast({
         show: true,
         type: 'success',
         message: `${creativeIds.length} creative(s) unassigned`,
-        details: `${removedAssignments} Ad assignment(s) removed from CM360.`
+        details: `${removedAssignments} Ad assignment(s) removed from CM360.${detachedNote}`
       });
     } else {
       setToast({
         show: true,
         type: 'error',
         message: `Unassigned with ${failedCreativeIds.size} failure(s)`,
-        details: lastError
+        details: [lastError, ...skippedAds].filter(Boolean).join(' ') + detachedNote
       });
     }
   };
@@ -1645,7 +1684,7 @@ const CreativeGrid: React.FC = () => {
   const visibleFilterPlacements = filterCampaignPlacementsWithCreatives.filter((placement) => placement.name.toLowerCase().includes(placementFilterSearch.toLowerCase()));
   const visibleFilterAds = filterableCampaignAds.filter((ad) => ad.name.toLowerCase().includes(adFilterSearch.toLowerCase()));
   const selectedAssignedCreativeCount = Array.from(selectedCreativeIds)
-    .filter((id) => (assignmentAdIdsByCreative[id] || []).length > 0).length;
+    .filter((id) => assignedAdIdsInScope(id as string).length > 0).length;
 
   return (
     <div className="view-root flex-1 flex flex-col h-full bg-slate-950/40">
@@ -1907,7 +1946,9 @@ const CreativeGrid: React.FC = () => {
               ? 'Selecciona creatividades asignadas en la tabla'
               : selectedAssignedCreativeCount === 0
                 ? 'Las creatividades seleccionadas no tienen asignaciones'
-                : 'Desasignar las creatividades seleccionadas de todos sus Ads'}
+                : filterResolvedCreativeIds
+                  ? 'Desasignar las creatividades seleccionadas solo de los Ads de los filtros cargados'
+                  : 'Desasignar las creatividades seleccionadas de todos sus Ads'}
             className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-all border bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border-rose-500/30 disabled:opacity-40 disabled:grayscale disabled:cursor-not-allowed"
           >
             {isUnassigningCreatives ? <Loader2 className="w-4 h-4 animate-spin" /> : <Unlink className="w-4 h-4" />}
@@ -2218,10 +2259,12 @@ const CreativeGrid: React.FC = () => {
                         <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500">
                           <Loader2 className="w-3.5 h-3.5 animate-spin" /> Checking...
                         </span>
-                      ) : (assignmentAdIdsByCreative[creative.id] || []).length > 0 ? (
+                      ) : assignedAdIdsInScope(creative.id).length > 0 ? (
                         <span
                           className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-xs font-bold text-emerald-300"
-                          title={`Assigned to ${assignmentAdIdsByCreative[creative.id].length} Ad(s)`}
+                          title={filterResolvedCreativeIds
+                            ? `Assigned to ${assignedAdIdsInScope(creative.id).length} Ad(s) in the loaded filters (${(assignmentAdIdsByCreative[creative.id] || []).length} in total)`
+                            : `Assigned to ${(assignmentAdIdsByCreative[creative.id] || []).length} Ad(s)`}
                         >
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                           Assigned

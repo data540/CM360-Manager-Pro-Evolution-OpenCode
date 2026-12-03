@@ -16,6 +16,18 @@ interface CmAccount {
   accountName: string;
 }
 
+/**
+ * `detachedPlacements`: the Ad also served placements outside the filter, so instead of removing
+ * its creatives the filtered placements were taken out of the Ad.
+ * `skipped`: same case, but the Ad has other creatives too, so it was left unchanged.
+ */
+export interface UnassignResult {
+  success: boolean;
+  error?: string;
+  detachedPlacements?: number;
+  skipped?: boolean;
+}
+
 interface AppContextType {
   advertisers: Advertiser[];
   campaigns: Campaign[];
@@ -91,8 +103,11 @@ interface AppContextType {
   assignCreativeToAd: (creativeId: string, adId: string, campaignId?: string, mode?: 'add' | 'replace') => Promise<{success: boolean, id?: string, error?: string}>;
   associateCreativeWithCampaign: (creativeId: string, campaignId: string) => Promise<{success: boolean, error?: string}>;
   unassignCreativeFromAd: (creativeId: string, adId: string, campaignId?: string, refreshAds?: boolean) => Promise<{success: boolean, error?: string}>;
-  /** Removes several creatives from one Ad with a single GET + PATCH. */
-  unassignCreativesFromAd: (creativeIds: string[], adId: string, campaignId?: string, refreshAds?: boolean) => Promise<{success: boolean, error?: string}>;
+  /**
+   * Removes several creatives from one Ad with a single GET + PATCH. With `scopePlacementIds`,
+   * placements of the Ad outside that set are never affected (see UnassignResult).
+   */
+  unassignCreativesFromAd: (creativeIds: string[], adId: string, campaignId?: string, refreshAds?: boolean, scopePlacementIds?: Set<string>) => Promise<UnassignResult>;
   isAdsLoading: boolean;
 }
 
@@ -2012,7 +2027,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const unassignCreativeFromAd = (creativeId: string, adId: string, campaignId?: string, refreshAds = true) =>
     unassignCreativesFromAd([creativeId], adId, campaignId, refreshAds);
 
-  const unassignCreativesFromAd = async (creativeIds: string[], adId: string, campaignId?: string, refreshAds = true) => {
+  const unassignCreativesFromAd = async (
+    creativeIds: string[], adId: string, campaignId?: string, refreshAds = true, scopePlacementIds?: Set<string>,
+  ): Promise<UnassignResult> => {
     if (!accessToken || !profileId) return { success: false, error: 'No connection' };
     const removeIds = new Set(creativeIds.map(String));
     try {
@@ -2033,6 +2050,40 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
       if (nextAssignments.length === currentAssignments.length) {
         return { success: true };
+      }
+
+      // Filtered unassign on an Ad that also serves placements outside the filter (e.g. a
+      // standard Ad shared by DV360 and Quantcast placements): touching its creatives would
+      // also change the other placements, so we detach only the in-scope placements instead.
+      if (scopePlacementIds) {
+        const placementAssignments: any[] = Array.isArray(adData.placementAssignments) ? adData.placementAssignments : [];
+        const outside = placementAssignments.filter((pa) => !scopePlacementIds.has(String(pa?.placementId)));
+        if (outside.length > 0) {
+          const adName = adData.name || adId;
+          if (outside.length === placementAssignments.length) return { success: true };
+          if (nextAssignments.length > 0) {
+            return {
+              success: false,
+              skipped: true,
+              error: `Ad "${adName}" also serves placements outside the filter and has other creatives; it was not changed.`,
+            };
+          }
+          const detachRes = await fetch(`/api/cm360/userprofiles/${profileId}/ads?id=${encodeURIComponent(adId)}`, {
+            method: 'PATCH',
+            headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: adId, placementAssignments: outside }),
+          });
+          const detachData = await detachRes.json().catch(() => ({}));
+          if (!detachRes.ok) {
+            return { success: false, error: detachData?.error?.message || `Could not detach the filtered placements from Ad "${adName}" (${detachRes.status})` };
+          }
+          const keep = new Set(outside.map((pa) => String(pa.placementId)));
+          setAds((prev) => prev.map((ad) => ad.id === adId
+            ? { ...ad, placementIds: ad.placementIds.filter((id) => keep.has(String(id))) }
+            : ad));
+          if (refreshAds && effectiveCampaignId) await fetchAds(effectiveCampaignId);
+          return { success: true, detachedPlacements: placementAssignments.length - outside.length };
+        }
       }
 
       const body = adData?.creativeRotation
