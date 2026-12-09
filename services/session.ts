@@ -90,6 +90,21 @@ export const exchangeCode = (code: string) => callAuth('exchange', { code });
 /** New access token from the session cookie, with no popup. */
 export const refreshSession = () => callAuth('refresh');
 
+/**
+ * Like sessionTokenFor, but when the 1-hour token has expired (tab in the background, laptop
+ * asleep) it first renews it from the session cookie, with no popup. Drive and DV360 use this so
+ * they only open their own Google window when there is no long session at all: every such window
+ * shows Google's "unverified app" warning.
+ */
+export const freshSessionTokenFor = async (scope: string): Promise<string | undefined> => {
+  const valid = sessionTokenFor(scope);
+  if (valid) return valid;
+  const stored = readSessionToken();
+  if (!stored || !stored.scope.split(' ').includes(scope)) return undefined;
+  const renewed = await refreshSession();
+  return renewed.ok && renewed.session.scope.split(' ').includes(scope) ? renewed.session.token : undefined;
+};
+
 export const endSession = async () => {
   storeSessionToken(undefined);
   await callAuth('logout').catch(() => undefined);

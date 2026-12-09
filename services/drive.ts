@@ -4,7 +4,7 @@
 // The agency folder lives in a shared drive, so every call needs the `supportsAllDrives` flags.
 
 import { DRIVE_FOLDER_MIME, DriveEntry, isJunkFolder } from './driveFolders';
-import { sessionTokenFor } from './session';
+import { freshSessionTokenFor, sessionTokenFor } from './session';
 
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
 const TOKEN_STORAGE_KEY = 'drive_token';
@@ -39,7 +39,7 @@ export const getDriveToken = (clientId: string): Promise<string> => {
   const stored = readStoredToken();
   if (stored) return Promise.resolve(stored);
 
-  return new Promise((resolve, reject) => {
+  return freshSessionTokenFor(DRIVE_SCOPE).then((fromSession) => fromSession || new Promise((resolve, reject) => {
     const oauth2 = (window as any).google?.accounts?.oauth2;
     if (!oauth2) {
       reject(new Error('Google Identity Services no está cargado. Recarga la página.'));
@@ -64,7 +64,7 @@ export const getDriveToken = (clientId: string): Promise<string> => {
       error_callback: (err: any) => reject(new Error(`Ventana de Google cerrada o bloqueada (${err?.type || 'error'}).`)),
     });
     client.requestAccessToken();
-  });
+  }));
 };
 
 const driveFetch = async (token: string, path: string, params: Record<string, string>) => {

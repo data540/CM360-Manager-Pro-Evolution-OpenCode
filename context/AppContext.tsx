@@ -2255,6 +2255,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         client_id: DEFAULT_CLIENT_ID,
         scope: SESSION_SCOPES,
         ux_mode: 'popup',
+        // Ask for consent up front: without it Google may skip the consent screen and send no
+        // refresh token, and the user had to go through a second Google window to get one.
+        prompt: 'consent',
         ...(email ? { login_hint: email } : { select_account: true }),
         callback: async (response: any) => {
           if (response.error || !response.code) {

@@ -2,7 +2,7 @@
 // The DV360 scope is requested on demand, separately from the CM360 login.
 
 import { DvCreative, DvInsertionOrder, DvLineItem } from './traffickingAudit';
-import { sessionTokenFor } from './session';
+import { freshSessionTokenFor, sessionTokenFor } from './session';
 
 const DV360_SCOPE = 'https://www.googleapis.com/auth/display-video';
 const TOKEN_STORAGE_KEY = 'dv360_token';
@@ -49,7 +49,7 @@ export const getDv360Token = (clientId: string): Promise<string> => {
   const stored = readStoredToken();
   if (stored) return Promise.resolve(stored);
 
-  return new Promise((resolve, reject) => {
+  return freshSessionTokenFor(DV360_SCOPE).then((fromSession) => fromSession || new Promise((resolve, reject) => {
     const oauth2 = (window as any).google?.accounts?.oauth2;
     if (!oauth2) {
       reject(new Error('Google Identity Services no está cargado. Recarga la página.'));
@@ -74,7 +74,7 @@ export const getDv360Token = (clientId: string): Promise<string> => {
       error_callback: (err: any) => reject(new Error(`Ventana de Google cerrada o bloqueada (${err?.type || 'error'}).`)),
     });
     client.requestAccessToken();
-  });
+  }));
 };
 
 const dvGet = async (token: string, path: string, params: Record<string, string> = {}) => {
