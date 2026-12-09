@@ -24,7 +24,7 @@ Como las dos mitades miden lo mismo, **el lado escrito en el nombre es lo único
 
 ### 1. Lee la carpeta y elige la campaña
 **Texto:** Igual que en las otras guías: pega el enlace, **Leer carpeta**, elige el modo y la campaña.
-**Voz:** «Un brand day son dos placements del mismo tamaño, izquierda y derecha. Lee la carpeta y elige la campaña como siempre.»
+**Voz:** «Un brand day o un brand week son dos placements del mismo tamaño, izquierda y derecha. Lee la carpeta y elige la campaña como siempre.»
 **Pantalla:** carpeta «Hogar Primavera 2027» → Completar Ads y Default Ads → `oc-es_kpi360_hogar-primavera_dis`.
 
 ### 2. Comprueba el emparejamiento

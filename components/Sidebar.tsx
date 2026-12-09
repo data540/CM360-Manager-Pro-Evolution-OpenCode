@@ -11,6 +11,7 @@ import {
   FolderInput,
   Newspaper,
   Settings as SettingsIcon,
+  BookOpen,
   ChevronDown,
   Circle,
   Database,
@@ -25,6 +26,7 @@ const Sidebar: React.FC = () => {
   const { 
     currentView, 
     setCurrentView, 
+    openGuide,
     connectionStatus,
     advertisers,
     selectedAdvertiser,
@@ -132,6 +134,7 @@ const Sidebar: React.FC = () => {
     { type: 'FormatReport', icon: FileSpreadsheet, label: 'Formatos pendientes' },
     { type: 'TrafficFolder', icon: FolderInput, label: 'Traficar desde carpeta' },
     { type: 'QuantcastNative', icon: Newspaper, label: 'Quantcast Nativa' },
+    { type: 'Guia', icon: BookOpen, label: 'Guía' },
     { type: 'Settings', icon: SettingsIcon, label: 'Settings' },
   ];
 
@@ -282,7 +285,7 @@ const Sidebar: React.FC = () => {
         {navItems.map((item) => (
           <button
             key={item.type}
-            onClick={() => setCurrentView(item.type)}
+            onClick={() => (item.type === 'Guia' ? openGuide() : setCurrentView(item.type))}
             className={`sidebar-nav-btn w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-semibold transition-all ${
               currentView === item.type 
                 ? 'sidebar-nav-active bg-emerald-500/14 text-emerald-300 border border-emerald-500/35 shadow-[inset_0_1px_0_rgba(16,185,129,0.15)]' 

@@ -41,6 +41,6 @@ Cada página empieza con **Para qué sirve** y **Qué ves en pantalla**, y luego
 ## Cómo leer cada tarea
 
 - **Texto**: lo que se lee en la app y en el Google Doc.
-- **Voz** y **Pantalla** (solo en las tareas con vídeo): lo que dice Helena y lo que hace el script de grabación sobre la demo con datos ficticios. No se muestran en la app ni en el Doc.
+- **Voz** y **Pantalla** (solo en las tareas con vídeo): lo que dice la voz del vídeo y lo que hace el script de grabación sobre la demo con datos ficticios. No se muestran en la app ni en el Doc.
 
 Los nombres del vídeo (Ocaso Seguros, Aero Estelar) son de la demo; el texto habla en general para que sirva con los clientes reales.

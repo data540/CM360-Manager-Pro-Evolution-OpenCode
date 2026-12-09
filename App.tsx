@@ -13,7 +13,9 @@ import TrafficFromFolder from './components/TrafficFromFolder';
 import QuantcastNative from './components/QuantcastNative';
 import Login from './components/Login';
 import SettingsPanel from './components/SettingsPanel';
-import { ChevronRight, LogOut } from 'lucide-react';
+import GuidePanel from './components/GuidePanel';
+import { GUIDE_FOR_VIEW } from './services/guide';
+import { ChevronRight, HelpCircle, LogOut } from 'lucide-react';
 
 class RootErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean; error: string }> {
   constructor(props: { children: React.ReactNode }) {
@@ -48,12 +50,23 @@ class RootErrorBoundary extends React.Component<{ children: React.ReactNode }, {
 }
 
 const Header: React.FC = () => {
-  const { selectedAdvertiser, selectedCampaign, currentView, user, logout, profileId } = useApp();
+  const { selectedAdvertiser, selectedCampaign, currentView, user, logout, profileId, openGuide } = useApp();
+  const guideId = GUIDE_FOR_VIEW[currentView];
 
   return (
     <header className="top-header h-16 border-b border-slate-800 flex items-center justify-between px-6 bg-slate-950/80 backdrop-blur-md sticky top-0 z-20">
       <div className="header-breadcrumb flex items-center gap-3 text-xs uppercase tracking-[0.14em] font-bold">
-        <span className="text-slate-500">{currentView}</span>
+        <span className="text-slate-500">{currentView === 'Guia' ? 'Guía' : currentView}</span>
+        {guideId && (
+          <button
+            onClick={() => openGuide(guideId)}
+            className="header-help -ml-1 flex h-6 w-6 items-center justify-center rounded-full border border-slate-700 text-slate-400 hover:border-emerald-500/60 hover:text-emerald-300 transition-all"
+            title="Ver la guía de esta sección"
+            aria-label="Ver la guía de esta sección"
+          >
+            <HelpCircle className="w-3.5 h-3.5" />
+          </button>
+        )}
         {selectedAdvertiser && (
           <>
             <ChevronRight className="w-3 h-3 text-slate-800" />
@@ -125,6 +138,8 @@ const MainContent: React.FC<{ theme: 'dark' | 'light'; onThemeChange: (theme: 'd
         return <TrafficFromFolder />;
       case 'QuantcastNative':
         return <QuantcastNative />;
+      case 'Guia':
+        return <GuidePanel />;
       case 'Settings':
         return <SettingsPanel theme={theme} onThemeChange={onThemeChange} />;
       default:

@@ -53,6 +53,10 @@ interface AppContextType {
   setSelectedAd: (ad: Ad | null) => void;
   setCurrentView: (view: ViewType) => void;
   setIsGlobalSearchActive: (active: boolean) => void;
+  /** Guide page open in the Guía view (null = the guide index). */
+  guideTarget: { id: string; anchor?: string } | null;
+  /** Opens the Guía view, on a guide (and heading) or on the index. */
+  openGuide: (id?: string, anchor?: string) => void;
   
   addPlacements: (newPlacements: Placement[]) => void;
   updateCampaignDraft: (campaignId: string, changes: Partial<Campaign>) => void;
@@ -219,6 +223,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [selectedAd, setSelectedAd] = useState<Ad | null>(null);
   const [currentView, setCurrentView] = useState<ViewType>('Placements');
   const [isGlobalSearchActive, setIsGlobalSearchActive] = useState<boolean>(false);
+  const [guideTarget, setGuideTarget] = useState<{ id: string; anchor?: string } | null>(null);
+  const openGuide = (id?: string, anchor?: string) => {
+    setGuideTarget(id ? { id, anchor } : null);
+    setCurrentView('Guia');
+  };
   const [isCampaignsLoading, setIsCampaignsLoading] = useState<boolean>(false);
   const [isAdsLoading, setIsAdsLoading] = useState<boolean>(false);
   const [connectionStatus, setConnectionStatus] = useState<'Connected' | 'Disconnected' | 'Connecting'>('Disconnected');
@@ -2788,7 +2797,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     <AppContext.Provider value={{
       advertisers, campaigns, campaignsDrafts, placements, placementsDrafts, ads, adsDrafts, creatives, creativesDrafts, sites, landingPages,
       selectedAdvertiser, selectedCampaign, selectedAd, currentView, isGlobalSearchActive,
-      setSelectedAdvertiser, setSelectedCampaign, setSelectedAd, setCurrentView, setIsGlobalSearchActive,
+      setSelectedAdvertiser, setSelectedCampaign, setSelectedAd, setCurrentView, setIsGlobalSearchActive, guideTarget, openGuide,
       addPlacements, updateCampaignDraft, updatePlacement, updatePlacementDraft, updatePlacementName, updateAdDraft, updateCreativeDraft, updateAdName, updateCreativeName, deletePlacement, publishSelectedDrafts, publishSelectedAdDrafts, publishSelectedCreativeDrafts,
       connectionStatus, isAuthenticated, accessToken, profileId, accountId, accounts, switchAccount, user, login, loginWithToken, enterDemoMode, logout,
       fetchAdvertisers, fetchCampaigns, fetchPlacements, fetchAds, fetchCreatives, fetchAllCreatives, fetchCreativesByIds, fetchSites, fetchLandingPages, createCampaign, updateCampaignStatus, pushCampaigns, isCampaignsLoading, pushPlacements, uploadCreative, updateCreativeStatus, copyCreative, assignCreativeToPlacement, createAd, fetchPlacementGroups, createPlacementPackage, assignCreativeToAd, associateCreativeWithCampaign, unassignCreativeFromAd, unassignCreativesFromAd, isAdsLoading
