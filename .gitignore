@@ -28,3 +28,7 @@ dist-ssr
 
 # Quantcast browser session (cookies) and runner screenshots
 .quantcast
+
+# Guide video recorder scratch files
+scripts/guia/.tmp
+scripts/guia/.cache

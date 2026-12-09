@@ -2694,7 +2694,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     };
 
     for (const id of placementIds) {
-      const draft = placementsDrafts[id];
+      // Edited placements live in placementsDrafts; ones made with New Placement are only in placements (no cmId yet).
+      const draft = placementsDrafts[id] || placements.find((p) => p.id === id && !p.cmId);
       if (!draft) continue;
 
       try {

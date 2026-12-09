@@ -18,6 +18,7 @@ import {
   resolveLanguage,
   yearMismatch,
 } from './quantcastNative';
+import { parseCsv } from './trafficSheet';
 
 const PLACEMENT = 'ae-es_kpi360_ao_2025_nat_prs_quantcast_mobile_gen_1x1_421530992';
 const PIXEL = 'https://ad.doubleclick.net/ddm/trackimp/N2136498.2365312QUANCAST/B33517964.421530992;dc_trk_aid=614286355;dc_trk_cid=235311330;ord=[timestamp];dc_lat=;dc_rdid=;tag_for_child_directed_treatment=;tfua=;gdpr=${GDPR};gdpr_consent=${GDPR_CONSENT_755};ltd=;dc_tdv=1?';
@@ -217,4 +218,15 @@ test('buildAssignments edits each ad set once with all its creatives', () => {
   ], true);
   assert.equal(jobs.length, 2);
   assert.deepEqual(jobs[0], { campaignName: 'C', adSetName: 'S1', creativeNames: ['a', 'b', 'c'], replace: true });
+});
+
+test('a comma CSV whose quoted CM360 tags are full of ";" is still read with ","', () => {
+  const csv = [
+    '"Placement ID","Placement Name","Title","Description","Click Tag","Impression Tag (image)"',
+    '"441002416","ae-es_kpi360_bf_2026_nat_prs_quantcast_mobile_gen_1x1_441002416","Título","Texto","https://ad.doubleclick.net/ddm/trackclk/N1.2/B3.441002416;dc_trk_aid=5;dc_trk_cid=0;dc_lat=;dc_rdid=;tfua=;ltd=;dc_tdv=1","<IMG SRC=""https://ad.doubleclick.net/ddm/trackimp/N1.2/B3.441002416;dc_trk_aid=5;ord=[timestamp];dc_lat=;dc_rdid=;tfua=;ltd=;dc_tdv=1?"" BORDER=""0"">"',
+  ].join('\r\n');
+  const result = parseNativeSheet(parseCsv(csv));
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.rows.length, 1);
+  assert.equal(result.rows[0].placementName, 'ae-es_kpi360_bf_2026_nat_prs_quantcast_mobile_gen_1x1_441002416');
 });

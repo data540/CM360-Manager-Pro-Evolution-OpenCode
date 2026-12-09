@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint . --ext ts,tsx",
-    "test": "tsx --test \"services/**/*.test.ts\""
+    "test": "tsx --test \"services/**/*.test.ts\"",
+    "guia": "node scripts/guia/record.mjs"
   },
   "dependencies": {
     "@google/genai": "^1.42.0",

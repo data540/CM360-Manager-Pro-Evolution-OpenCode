@@ -47,7 +47,8 @@ const REQUIRED: Column[] = ['site', 'format'];
 // --- CSV / XLSX to a grid of strings --------------------------------------------------------
 
 const detectDelimiter = (text: string) => {
-  const sample = text.split(/\r?\n/).slice(0, 40).join('\n');
+  // Quoted fields don't count: CM360 tag URLs are full of ";" (dc_trk_aid=…;dc_lat=;…).
+  const sample = text.split(/\r?\n/).slice(0, 40).join('\n').replace(/"(?:[^"]|"")*"/g, '""');
   const counts = [';', ',', '\t'].map((d) => [d, sample.split(d).length] as const);
   return counts.sort((a, b) => b[1] - a[1])[0][0];
 };
