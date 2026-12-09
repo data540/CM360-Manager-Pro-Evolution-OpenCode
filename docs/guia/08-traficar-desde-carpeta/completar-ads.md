@@ -43,7 +43,7 @@ Los **placements ya existen** pero faltan Ads, Default Ads o ambos (por ejemplo,
 **Pantalla:** elegir `oc-es_kpi360_hogar-primavera_dis` → resaltar Sites → Elegir placements → buscar «300x250» → Volver a todos.
 
 ### 5. Pon fechas a las creatividades (opcional)
-**Texto:** En **Fechas de las creatividades**, deja vacío para que duren lo que el Ad, o pon **Inicio** y **Fin** por creatividad. Con **Todas:** y **Aplicar** pones las mismas fechas a todas. Las fechas solo se aplican a los Ads estándar; los Default Ads no se programan.
+**Texto:** En **Fechas de las creatividades**, deja vacío para que duren lo que el Ad, o pon **Inicio** y **Fin** por creatividad. Con **Todas:** y **Aplicar** pones las mismas fechas a todas; **Quitar fechas** las borra. Las fechas solo se aplican a los Ads estándar; los Default Ads no se programan.
 **Voz:** «Si una creatividad no va toda la campaña, ponle fecha de inicio y de fin. Vacío significa mientras dure el Ad.»
 **Pantalla:** poner fecha de fin a una creatividad → resaltar la fila.
 

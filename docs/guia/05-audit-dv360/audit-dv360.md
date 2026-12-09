@@ -14,7 +14,7 @@ Comparar los placements de CM360 con las creatividades asignadas en los **line i
 ## Qué ves en pantalla
 - **Advertiser ID DV360** (por defecto **Automático**: lo deduce del anunciante de CM360).
 - **Campañas a revisar**, con buscador.
-- **Ejecutar revisión**.
+- **Ejecutar revisión** y **CSV** (descarga las incidencias).
 - Resultado por campaña: **Insertion Orders**, **Line items Display**, incidencias, y la lista **Placements con «dv360» o asignados en DV360**.
 
 ## Tarea: revisar una campaña antes o después de lanzarla
@@ -22,6 +22,9 @@ Comparar los placements de CM360 con las creatividades asignadas en los **line i
 2. Marca las campañas en **Campañas a revisar**.
 3. Pulsa **Ejecutar revisión**.
 4. Revisa las incidencias de cada campaña. **Sin incidencias** = todo cuadra.
+
+## Tarea: descargar las incidencias
+Después de **Ejecutar revisión**, pulsa **CSV**. Descarga una fila por incidencia con la campaña, la severidad (**Error** o **Aviso**), el mensaje, el Insertion Order, el placement y los line items. Sirve para pasárselo a quien monta DV360. El botón está desactivado si no hay incidencias.
 
 ## Qué significa cada incidencia y qué hacer
 | Mensaje | Qué hacer |

@@ -19,7 +19,8 @@ Cada página empieza con **Para qué sirve** y **Qué ves en pantalla**, y luego
 | 7 | **Formatos pendientes** | Cruzar la hoja de trafficking con CM360 y ver qué falta | [Formatos pendientes](07-formatos-pendientes/formatos-pendientes.md) | — |
 | 8 | **Traficar desde carpeta** | Traficar una carpeta de Drive con creatividades por país | [Índice de la sección](08-traficar-desde-carpeta/README.md) | Sí (4) |
 | 9 | **Quantcast Nativa** | Crear y actualizar creatividades nativas en Quantcast | [Quantcast Nativa](09-quantcast-nativa/quantcast-nativa.md) | Sí |
-| 10 | **Settings** | Apariencia de la app | [Settings](10-settings/settings.md) | — |
+| 10 | **Guía** | Esta guía: leerla, ver los vídeos y descargarla en PDF | [Usar la guía](10-guia/guia.md) | — |
+| 11 | **Settings** | Apariencia de la app | [Settings](11-settings/settings.md) | — |
 
 ## ¿Qué quiero hacer? (atajos)
 
@@ -37,6 +38,8 @@ Cada página empieza con **Para qué sirve** y **Qué ves en pantalla**, y luego
 | Revisar una campaña antes de lanzarla en DV360 o Quantcast | [Audit DV360](05-audit-dv360/audit-dv360.md) · [Audit Quantcast](06-audit-quantcast/audit-quantcast.md) |
 | Saber qué formatos faltan por traficar | [Formatos pendientes](07-formatos-pendientes/formatos-pendientes.md) |
 | Subir creatividades nativas a Quantcast | [Quantcast Nativa](09-quantcast-nativa/quantcast-nativa.md) |
+| Pasar las incidencias de una auditoría a otra persona | [Audit DV360 · CSV](05-audit-dv360/audit-dv360.md#tarea-descargar-las-incidencias) · [Audit Quantcast · CSV](06-audit-quantcast/audit-quantcast.md#tarea-descargar-las-incidencias) |
+| Tener la guía entera en PDF | [Descargar la guía](10-guia/guia.md#tarea-descargar-la-guía-en-pdf) |
 
 ## Cómo leer cada tarea
 

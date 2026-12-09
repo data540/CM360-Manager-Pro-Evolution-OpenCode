@@ -20,7 +20,7 @@ export interface Guide {
 }
 
 const VIEWS: ViewType[] = ['Campaigns', 'Placements', 'Ads', 'Creatives', 'Audit', 'AuditQuantcast', 'FormatReport',
-  'TrafficFolder', 'QuantcastNative', 'Settings'];
+  'TrafficFolder', 'QuantcastNative', 'Guia', 'Settings'];
 
 const frontmatterOf = (raw: string): { meta: Record<string, string>; rest: string } => {
   const match = raw.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);
@@ -210,6 +210,7 @@ export const GUIDE_FOR_VIEW: Partial<Record<ViewType, string>> = {
   FormatReport: 'formatos-pendientes',
   TrafficFolder: 'traficar-desde-carpeta',
   QuantcastNative: 'quantcast-nativa',
+  Guia: 'guia',
   Settings: 'settings',
 };
 
@@ -230,4 +231,95 @@ export const buildGuides = (files: Record<string, string>): { guides: Guide[]; s
     guides.push(parseGuide(path, files[path]));
   }
   return { guides, shortcuts };
+};
+
+// --- Printable document -------------------------------------------------------------------------
+
+const escapeHtml = (text: string) =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** Id of a guide (and optionally one of its headings) inside the single printable document. */
+const printId = (guideId: string, anchor?: string) => `g-${guideId}${anchor ? `--${anchor}` : ''}`;
+
+/**
+ * The whole guide as one self-contained HTML document, for "Descargar PDF" (the browser prints it).
+ * Links between guides become links inside the document; videos become links to `origin` + path.
+ */
+export const guideToHtml = (guides: Guide[], shortcuts: string | undefined, origin: string, today: string): string => {
+  const byPath = new Map(guides.map((g) => [g.path, g]));
+
+  const inline = (nodes: Inline[], from: string): string => nodes.map((n) => {
+    switch (n.kind) {
+      case 'text': return escapeHtml(n.text);
+      case 'bold': return `<strong>${inline(n.children, from)}</strong>`;
+      case 'italic': return `<em>${inline(n.children, from)}</em>`;
+      case 'code': return `<code>${escapeHtml(n.text)}</code>`;
+      case 'link': {
+        const target = resolveLink(from, n.href);
+        const guide = target && byPath.get(target.path);
+        const href = guide ? `#${printId(guide.id, target!.anchor)}` : target ? '#' : n.href;
+        return `<a href="${escapeHtml(href)}">${inline(n.children, from)}</a>`;
+      }
+    }
+  }).join('');
+
+  const blocks = (list: Block[], from: string, guideId: string): string => list.map((b) => {
+    const text = (s: string) => inline(parseInline(s), from);
+    switch (b.kind) {
+      case 'heading':
+        if (b.level === 1) return '';
+        return `<h${b.level + 1} id="${printId(guideId, b.anchor)}">${text(b.text)}</h${b.level + 1}>`;
+      case 'paragraph': return `<p>${text(b.text)}</p>`;
+      case 'quote': return `<blockquote>${text(b.text)}</blockquote>`;
+      case 'list': {
+        const tag = b.ordered ? 'ol' : 'ul';
+        const items = b.items.map((item) => `<li>${text(item.text)}${blocks(item.children, from, guideId)}</li>`).join('');
+        return `<${tag}>${items}</${tag}>`;
+      }
+      case 'table':
+        return `<table><thead><tr>${b.header.map((h) => `<th>${text(h)}</th>`).join('')}</tr></thead><tbody>${
+          b.rows.map((row) => `<tr>${row.map((c) => `<td>${text(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    }
+  }).join('\n');
+
+  const toc = guides.map((g) => `<li><a href="#${printId(g.id)}">${escapeHtml(g.title)}</a>${g.video ? ' <span class="tag">vídeo</span>' : ''}</li>`).join('');
+  const pages = guides.map((g) => {
+    const meta = [g.updated && `Actualizado el ${g.updated.split('-').reverse().join('/')}`, g.duration].filter(Boolean).join(' · ');
+    const video = g.video
+      ? `<p class="video">Vídeo: <a href="${escapeHtml(origin + g.video)}">${escapeHtml(origin + g.video)}</a></p>`
+        + (g.poster ? `<a href="${escapeHtml(origin + g.video)}"><img src="${escapeHtml(origin + g.poster)}" alt="Vídeo: ${escapeHtml(g.title)}"></a>` : '')
+      : '';
+    return `<section class="page" id="${printId(g.id)}"><h1>${escapeHtml(g.title)}</h1>${meta ? `<p class="meta">${escapeHtml(meta)}</p>` : ''}${video}\n${blocks(parseMarkdown(g.body), g.path, g.id)}</section>`;
+  }).join('\n');
+
+  return `<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Guía de CM Traffic Studio</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm; }
+  body { font: 11pt/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1e293b; max-width: 820px; margin: 0 auto; padding: 24px; }
+  h1 { font-size: 20pt; color: #0f172a; margin: 0 0 4px; }
+  h3 { font-size: 13pt; color: #0f172a; margin: 22px 0 6px; padding-bottom: 4px; border-bottom: 1px solid #e2e8f0; }
+  h4, h5 { font-size: 11.5pt; color: #0f172a; margin: 16px 0 4px; }
+  p, li { margin: 4px 0; } ul, ol { padding-left: 22px; }
+  a { color: #047857; } code { font: 9.5pt ui-monospace, Consolas, monospace; background: #f1f5f9; padding: 1px 4px; border-radius: 3px; word-break: break-all; }
+  blockquote { margin: 8px 0; padding-left: 12px; border-left: 3px solid #10b981; color: #475569; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 10pt; page-break-inside: auto; }
+  th, td { border: 1px solid #cbd5e1; padding: 5px 7px; text-align: left; vertical-align: top; } th { background: #f1f5f9; }
+  tr { page-break-inside: avoid; }
+  .meta { color: #64748b; font-size: 9.5pt; margin: 0 0 10px; }
+  .video { font-size: 9.5pt; } img { width: 100%; max-width: 560px; border-radius: 6px; border: 1px solid #cbd5e1; margin: 6px 0 10px; }
+  .page { page-break-before: always; } .cover { text-align: left; }
+  .cover h1 { font-size: 28pt; margin-top: 40px; } .tag { font-size: 8pt; color: #047857; border: 1px solid #10b981; border-radius: 8px; padding: 0 5px; }
+  h3, h4, h5 { page-break-after: avoid; }
+</style></head>
+<body>
+<section class="cover">
+  <h1>Guía de CM Traffic Studio</h1>
+  <p class="meta">Generada el ${escapeHtml(today)} · ${escapeHtml(origin)}</p>
+  <p>Cómo se usa cada sección de la app, en el mismo orden que el menú. Los vídeos se ven en la sección <strong>Guía</strong> de la app o en los enlaces de cada página.</p>
+  <h3>Índice</h3><ol>${toc}</ol>
+  ${shortcuts ? `<h3>¿Qué quiero hacer?</h3>${blocks(parseMarkdown(shortcuts), 'README.md', 'index')}` : ''}
+</section>
+${pages}
+</body></html>`;
 };

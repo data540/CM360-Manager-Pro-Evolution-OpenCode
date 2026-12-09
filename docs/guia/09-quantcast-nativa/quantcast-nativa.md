@@ -61,6 +61,9 @@ Para **crear creatividades nativas en Quantcast** a partir de los tags de CM360 
 **Voz:** «Para corregir textos de creatividades ya subidas, usa Actualizar existentes. La app compara el archivo con Quantcast y solo cambia lo que es distinto.»
 **Pantalla:** Actualizar existentes → resaltar la tabla de cambios.
 
+### Ver y cerrar el navegador en la nube
+Mientras trabaja, el bloque **Navegador en la nube (en directo)** enseña lo que hace en Quantcast. Se abre un navegador por paso y puedes intervenir haciendo clic dentro (por ejemplo, para iniciar sesión). Al terminar, pulsa **Desconectar** para cerrarlo; la sesión de Quantcast sigue guardada para la próxima vez.
+
 ## Cómo comprobar que ha ido bien
 - **Ejecución · terminada** y todos los pasos en verde.
 - En Quantcast, el ad set tiene las creatividades nuevas asociadas (la app enseña cuántas hay asignadas ahora al volver a buscar).

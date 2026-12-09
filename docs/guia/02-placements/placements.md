@@ -22,7 +22,7 @@ Ver, crear y editar los placements de la campaña activa, publicarlos en CM360 y
 
 1. Con la campaña activa elegida, pulsa **New Placement**.
 2. Elige el modo:
-   - **Plain Text Import** (lo habitual): pega un nombre de placement por línea. El **site** y el **tamaño** se leen del nombre.
+   - **Plain Text Import** (lo habitual): pega un nombre de placement por línea. El **site** y el **tamaño** se leen del nombre: la app busca en el nombre una palabra del **Site Catalog** o del **Tech Catalog** (por ejemplo `dv360`). Si no la encuentra, elige el site a mano en **CM360 Site Mapping**.
    - **Taxonomy Builder**: construye el nombre campo a campo (ISO país, campaña, site, formato…).
 3. Revisa **Naming Preview**, la **Compatibility** (Display, Display Interstitial, In-Stream Video…) y el **Batch Summary**.
 4. Crea. Las líneas sin tamaño o sin site reconocido **se quedan en el cuadro de texto** para que las corrijas.

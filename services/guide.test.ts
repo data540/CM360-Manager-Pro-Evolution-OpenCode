@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildGuides, GUIDE_FOR_VIEW, parseGuide, parseInline, parseMarkdown, readerBody, resolveLink, slugify } from './guide';
+import { buildGuides, GUIDE_FOR_VIEW, guideToHtml, parseGuide, parseInline, parseMarkdown, readerBody, resolveLink, slugify } from './guide';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -119,4 +119,12 @@ test('the real guide: every view has its guide, every internal link and video ex
   for (const g of guides.filter((x) => x.video)) {
     assert.ok(fs.existsSync(path.resolve(HERE, '../public', `.${g.video}`)), `falta el vídeo ${g.video}`);
   }
+
+  // The downloadable (printed) guide: every page, and every internal link points inside the document.
+  const html = guideToHtml(guides, shortcuts, 'https://app.test', '09/12/2026');
+  for (const g of guides) assert.ok(html.includes(`id="g-${g.id}"`), `falta ${g.id} en el PDF`);
+  const ids2 = new Set([...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]));
+  for (const m of html.matchAll(/href="#([^"]*)"/g)) assert.ok(ids2.has(m[1]), `enlace roto en el PDF: #${m[1]}`);
+  assert.ok(html.includes('https://app.test/guia/02-placements.mp4'));
+  assert.ok(!/\*\*(Voz|Pantalla)/.test(html));
 });

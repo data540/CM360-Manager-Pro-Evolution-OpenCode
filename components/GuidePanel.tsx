@@ -1,8 +1,8 @@
 import React from 'react';
-import { ArrowRight, BookOpen, ChevronLeft, PlayCircle } from 'lucide-react';
+import { ArrowRight, BookOpen, ChevronLeft, Download, PlayCircle } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { ViewType } from '../types';
-import { Block, buildGuides, Guide, Inline, parseInline, parseMarkdown, resolveLink } from '../services/guide';
+import { Block, buildGuides, Guide, guideToHtml, Inline, parseInline, parseMarkdown, resolveLink } from '../services/guide';
 
 declare global {
   interface ImportMeta {
@@ -25,6 +25,7 @@ const VIEW_LABELS: Partial<Record<ViewType, string>> = {
   FormatReport: 'Formatos pendientes',
   TrafficFolder: 'Traficar desde carpeta',
   QuantcastNative: 'Quantcast Nativa',
+  Guia: 'Guía',
   Settings: 'Settings',
 };
 const groupOf = (g: Guide) => (g.section ? VIEW_LABELS[g.section] || g.section : 'Inicio');
@@ -35,6 +36,20 @@ const formatDate = (iso?: string) => {
 };
 
 type Navigate = (href: string, fromPath: string) => void;
+
+/** Opens the whole guide in a new tab and the print dialog ("Guardar como PDF"). Returns false if the popup was blocked. */
+const printGuide = (): boolean => {
+  const win = window.open('', '_blank');
+  if (!win) return false;
+  win.document.open();
+  win.document.write(guideToHtml(GUIDES, SHORTCUTS, window.location.origin, new Date().toLocaleDateString('es-ES')));
+  win.document.close();
+  // Wait for the video posters so they show up in the PDF.
+  const images = Array.from(win.document.images);
+  Promise.all(images.map((img) => (img.complete ? null : new Promise((done) => { img.onload = img.onerror = done; }))))
+    .then(() => { win.focus(); win.print(); });
+  return true;
+};
 
 const InlineText: React.FC<{ nodes: Inline[]; from: string; onLink: Navigate }> = ({ nodes, from, onLink }) => (
   <>
@@ -111,6 +126,7 @@ const GuidePanel: React.FC = () => {
   const { guideTarget, openGuide, setCurrentView } = useApp();
   const guide = guideTarget ? GUIDES.find((g) => g.id === guideTarget.id) : undefined;
   const scroller = React.useRef<HTMLDivElement>(null);
+  const [popupBlocked, setPopupBlocked] = React.useState(false);
 
   // Scroll to the requested heading, or to the top when the page changes.
   React.useEffect(() => {
@@ -141,6 +157,13 @@ const GuidePanel: React.FC = () => {
           className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 font-semibold ${!guide ? 'bg-emerald-500/10 text-emerald-300' : 'text-slate-300 hover:bg-slate-800/60'}`}>
           <BookOpen className="h-4 w-4" /> Índice de la guía
         </button>
+        <button onClick={() => setPopupBlocked(!printGuide())} title="Abre la guía entera para guardarla como PDF"
+          className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 font-semibold text-slate-300 hover:bg-slate-800/60">
+          <Download className="h-4 w-4" /> Descargar PDF
+        </button>
+        {popupBlocked && (
+          <p className="mt-1 px-3 text-xs text-amber-300">El navegador ha bloqueado la ventana. Permite las ventanas emergentes y vuelve a pulsar.</p>
+        )}
         {groups.map((group) => (
           <div key={group.label} className="mt-4">
             <p className="px-3 text-[10px] font-bold uppercase tracking-widest text-slate-500">{group.label}</p>
@@ -170,7 +193,7 @@ const GuidePanel: React.FC = () => {
                   {guide.duration && <> · {guide.duration}</>}
                 </p>
               </div>
-              {guide.section && (
+              {guide.section && guide.section !== 'Guia' && (
                 <button onClick={() => setCurrentView(guide.section!)}
                   className="flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-sm font-semibold text-emerald-300 hover:bg-emerald-500/20">
                   Ir a la sección <ArrowRight className="h-4 w-4" />
@@ -192,6 +215,10 @@ const GuidePanel: React.FC = () => {
               Cómo se usa cada sección, en el mismo orden que el menú. Las tareas con vídeo llevan el icono <PlayCircle className="inline h-4 w-4" />.
               Desde cualquier sección, el botón <b className="text-slate-200">?</b> de la cabecera abre su guía.
             </p>
+            <button onClick={() => setPopupBlocked(!printGuide())}
+              className="mt-4 inline-flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-sm font-semibold text-emerald-300 hover:bg-emerald-500/20">
+              <Download className="h-4 w-4" /> Descargar la guía en PDF
+            </button>
             <div className="mt-6 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
               {GUIDES.map((g) => (
                 <button key={g.id} onClick={() => openGuide(g.id)}

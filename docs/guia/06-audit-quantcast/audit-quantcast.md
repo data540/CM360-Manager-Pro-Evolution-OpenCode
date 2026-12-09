@@ -14,7 +14,7 @@ Comparar los placements de CM360 con las creatividades asignadas en los **ad set
 ## Qué ves en pantalla
 - **Account ID Quantcast**.
 - **Campañas a revisar**, con buscador.
-- **Ejecutar revisión**.
+- **Ejecutar revisión** y **CSV** (descarga las incidencias).
 - Resultado por campaña: **Campañas de Quantcast**, **Ad sets**, incidencias y la lista **Placements con «quantcast» o asignados en Quantcast**.
 
 ## Tarea: revisar una campaña
@@ -23,6 +23,9 @@ Comparar los placements de CM360 con las creatividades asignadas en los **ad set
 3. Revisa las incidencias. **Sin incidencias** = todo cuadra.
 
 Si aparece **«Algunas campañas tienen más de 100 ad sets…»**, la revisión no se ha leído completa: revisa a mano lo que falte.
+
+## Tarea: descargar las incidencias
+Después de **Ejecutar revisión**, pulsa **CSV**. Descarga una fila por incidencia con la campaña, la severidad, el mensaje y el placement. Sirve para pasárselo a quien monta Quantcast. El botón está desactivado si no hay incidencias.
 
 ## Qué significa cada incidencia y qué hacer
 | Mensaje | Qué hacer |

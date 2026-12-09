@@ -11,7 +11,16 @@ actualizado: 2026-12-09
 Lo que conviene saber antes de tocar nada. Se aplica a todas las secciones.
 
 ## Anunciante y campaña activos
-En el menú lateral eliges el **CM360 Advertiser** (con buscador) y, debajo, la **Active Campaign**. Campaigns, Placements, Ads y Creatives trabajan siempre sobre esa selección. **Sincronizar de nuevo** vuelve a leer los anunciantes de CM360.
+En el menú lateral eliges el **CM360 Advertiser** (con buscador) y, debajo, la **Active Campaign**. Campaigns, Placements, Ads y Creatives trabajan siempre sobre esa selección. **SYNC** (junto al selector de anunciante) vuelve a leer los anunciantes de CM360 y **CREATE** (junto a la campaña) abre **Create New Campaign** (ver [Campaigns · crear una campaña](../01-campaigns/campaigns.md#tarea-crear-una-campaña)).
+Abajo del menú, **CM360 Link** indica la conexión: punto verde y *Synchronized with Live API* = conectado; ámbar = todavía conectando.
+
+## Sesión
+- Arriba a la derecha ves tu nombre, tu correo y el **Profile ID** de CM360 con el que trabajas.
+- El icono de salida (**Logout**) cierra la sesión. Úsalo en ordenadores compartidos.
+- **Token Access** (en la pantalla de entrada) permite entrar pegando un **Manual OAuth Token** y pulsando **Apply Token**. Es solo para soporte o pruebas, cuando quien administra la app te da un token; lo normal es **Sign in with Google**. Si el token ha caducado verás «Token inválido o expirado.».
+
+## La guía y el botón «?»
+En el menú, **Guía** abre esta guía. En la cabecera de cada sección, el botón **?** abre directamente la página de esa sección. Ver [Usar la guía](../10-guia/guia.md).
 
 ## Borradores y «Push to CM360»
 En **Campaigns, Placements y Ads** los cambios no se guardan en CM360 al momento: quedan como **borrador** en la app (verás el aviso «Draft … prepared»).

@@ -29,7 +29,7 @@ Lo primero que haces el primer día: entrar en la app, elegir el anunciante y sa
 **Pantalla:** abrir el selector de anunciante → elegir «Ocaso Seguros».
 
 ### 3. Conoce el menú
-**Texto:** Campaigns, Placements, Ads y Creatives muestran y editan lo que hay en CM360. Audit DV360 y Audit Quantcast comparan CM360 con esas plataformas. **Traficar desde carpeta** y **Quantcast Nativa** son los dos flujos de tráfico que explica esta guía. En **Guía** tienes estos vídeos siempre a mano.
+**Texto:** Campaigns, Placements, Ads y Creatives muestran y editan lo que hay en CM360. Audit DV360 y Audit Quantcast comparan CM360 con esas plataformas. **Traficar desde carpeta** y **Quantcast Nativa** son los dos flujos de tráfico que explica esta guía. En **Guía** tienes esta guía y sus vídeos siempre a mano, y el botón **?** de cada sección abre su página.
 **Voz:** «Las cuatro primeras secciones son lo que ya hay en CM360. Las auditorías comparan con DV360 y Quantcast. Y Traficar desde carpeta y Quantcast Nativa son los dos flujos de tráfico que verás en los siguientes vídeos.»
 **Pantalla:** resaltar en orden: Campaigns…Creatives → Audit DV360 / Audit Quantcast → Traficar desde carpeta / Quantcast Nativa → Guía.
 
