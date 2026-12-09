@@ -20,7 +20,7 @@ Abajo del menú, **CM360 Link** indica la conexión: punto verde y *Synchronized
 - **Token Access** (en la pantalla de entrada) permite entrar pegando un **Manual OAuth Token** y pulsando **Apply Token**. Es solo para soporte o pruebas, cuando quien administra la app te da un token; lo normal es **Sign in with Google**. Si el token ha caducado verás «Token inválido o expirado.».
 
 ## La guía y el botón «?»
-En el menú, **Guía** abre esta guía. En la cabecera de cada sección, el botón **?** abre directamente la página de esa sección. Ver [Usar la guía](../10-guia/guia.md).
+En el menú, **Guía** abre esta guía. En la cabecera de cada sección, el botón **?** abre a la derecha un panel con la guía de esa sección (texto y vídeo), para seguirla mientras trabajas. Ver [Usar la guía](../10-guia/guia.md).
 
 ## Borradores y «Push to CM360»
 En **Campaigns, Placements y Ads** los cambios no se guardan en CM360 al momento: quedan como **borrador** en la app (verás el aviso «Draft … prepared»).

@@ -14,6 +14,7 @@ import QuantcastNative from './components/QuantcastNative';
 import Login from './components/Login';
 import SettingsPanel from './components/SettingsPanel';
 import GuidePanel from './components/GuidePanel';
+import GuideDrawer, { DrawerState } from './components/GuideDrawer';
 import { GUIDE_FOR_VIEW } from './services/guide';
 import { ChevronRight, HelpCircle, LogOut } from 'lucide-react';
 
@@ -49,9 +50,9 @@ class RootErrorBoundary extends React.Component<{ children: React.ReactNode }, {
   }
 }
 
-const Header: React.FC = () => {
-  const { selectedAdvertiser, selectedCampaign, currentView, user, logout, profileId, openGuide } = useApp();
-  const guideId = GUIDE_FOR_VIEW[currentView];
+const Header: React.FC<{ helpOpen: boolean; onToggleHelp: () => void }> = ({ helpOpen, onToggleHelp }) => {
+  const { selectedAdvertiser, selectedCampaign, currentView, user, logout, profileId } = useApp();
+  const guideId = currentView === 'Guia' ? undefined : GUIDE_FOR_VIEW[currentView];
 
   return (
     <header className="top-header h-16 border-b border-slate-800 flex items-center justify-between px-6 bg-slate-950/80 backdrop-blur-md sticky top-0 z-20">
@@ -59,10 +60,11 @@ const Header: React.FC = () => {
         <span className="text-slate-500">{currentView === 'Guia' ? 'Guía' : currentView}</span>
         {guideId && (
           <button
-            onClick={() => openGuide(guideId)}
-            className="header-help -ml-1 flex h-6 w-6 items-center justify-center rounded-full border border-slate-700 text-slate-400 hover:border-emerald-500/60 hover:text-emerald-300 transition-all"
-            title="Ver la guía de esta sección"
+            onClick={onToggleHelp}
+            className={`header-help -ml-1 flex h-6 w-6 items-center justify-center rounded-full border transition-all ${helpOpen ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-300' : 'border-slate-700 text-slate-400 hover:border-emerald-500/60 hover:text-emerald-300'}`}
+            title={helpOpen ? 'Cerrar la guía de esta sección' : 'Ver la guía de esta sección'}
             aria-label="Ver la guía de esta sección"
+            aria-pressed={helpOpen}
           >
             <HelpCircle className="w-3.5 h-3.5" />
           </button>
@@ -117,6 +119,17 @@ const Header: React.FC = () => {
 
 const MainContent: React.FC<{ theme: 'dark' | 'light'; onThemeChange: (theme: 'dark' | 'light') => void }> = ({ theme, onThemeChange }) => {
   const { currentView } = useApp();
+  const sectionGuide = currentView === 'Guia' ? undefined : GUIDE_FOR_VIEW[currentView];
+
+  // Side panel with the guide of the current section; stays open (or closed) across reloads.
+  const [helpOpen, setHelpOpen] = React.useState(() => localStorage.getItem('cm360_guide_drawer') === '1');
+  const [drawer, setDrawer] = React.useState<DrawerState | null>(null);
+  React.useEffect(() => { localStorage.setItem('cm360_guide_drawer', helpOpen ? '1' : '0'); }, [helpOpen]);
+  // Follow the section: when the view changes, show its guide.
+  React.useEffect(() => {
+    if (sectionGuide) setDrawer({ current: { id: sectionGuide }, history: [] });
+  }, [sectionGuide]);
+  const closeHelp = React.useCallback(() => setHelpOpen(false), []);
 
   const renderView = () => {
     switch (currentView) {
@@ -153,9 +166,14 @@ const MainContent: React.FC<{ theme: 'dark' | 'light'; onThemeChange: (theme: 'd
 
   return (
     <main className="flex-1 flex flex-col overflow-hidden relative">
-      <Header />
-      <div className="flex-1 overflow-hidden relative">
-        {renderView()}
+      <Header helpOpen={helpOpen && !!sectionGuide} onToggleHelp={() => setHelpOpen((open) => !open)} />
+      <div className="flex flex-1 overflow-hidden">
+        <div className="flex-1 min-w-0 overflow-hidden relative">
+          {renderView()}
+        </div>
+        {helpOpen && sectionGuide && drawer && (
+          <GuideDrawer state={drawer} onChange={setDrawer} onClose={closeHelp} />
+        )}
       </div>
     </main>
   );

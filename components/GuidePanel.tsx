@@ -13,7 +13,7 @@ declare global {
 // The guide markdown is bundled with the app: docs/guia is the single source (app, videos and Google Doc).
 const RAW = import.meta.glob('../docs/guia/**/*.md', { query: '?raw', import: 'default', eager: true });
 const FILES = Object.fromEntries(Object.entries(RAW).map(([key, text]) => [key.replace('../docs/guia/', ''), text]));
-const { guides: GUIDES, shortcuts: SHORTCUTS } = buildGuides(FILES);
+export const { guides: GUIDES, shortcuts: SHORTCUTS } = buildGuides(FILES);
 
 const VIEW_LABELS: Partial<Record<ViewType, string>> = {
   Campaigns: 'Campaigns',
@@ -28,14 +28,14 @@ const VIEW_LABELS: Partial<Record<ViewType, string>> = {
   Guia: 'Guía',
   Settings: 'Settings',
 };
-const groupOf = (g: Guide) => (g.section ? VIEW_LABELS[g.section] || g.section : 'Inicio');
+export const groupOf = (g: Guide) => (g.section ? VIEW_LABELS[g.section] || g.section : 'Inicio');
 
 const formatDate = (iso?: string) => {
   const m = iso?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
 };
 
-type Navigate = (href: string, fromPath: string) => void;
+export type Navigate = (href: string, fromPath: string) => void;
 
 /** Opens the whole guide in a new tab and the print dialog ("Guardar como PDF"). Returns false if the popup was blocked. */
 const printGuide = (): boolean => {
@@ -74,7 +74,7 @@ const InlineText: React.FC<{ nodes: Inline[]; from: string; onLink: Navigate }> 
   </>
 );
 
-const Blocks: React.FC<{ blocks: Block[]; from: string; onLink: Navigate }> = ({ blocks, from, onLink }) => {
+export const Blocks: React.FC<{ blocks: Block[]; from: string; onLink: Navigate }> = ({ blocks, from, onLink }) => {
   const text = (s: string) => <InlineText nodes={parseInline(s)} from={from} onLink={onLink} />;
   return (
     <>
@@ -213,7 +213,7 @@ const GuidePanel: React.FC = () => {
             <h1 className="text-2xl font-bold text-white">Guía de CM Traffic Studio</h1>
             <p className="mt-2 text-slate-400">
               Cómo se usa cada sección, en el mismo orden que el menú. Las tareas con vídeo llevan el icono <PlayCircle className="inline h-4 w-4" />.
-              Desde cualquier sección, el botón <b className="text-slate-200">?</b> de la cabecera abre su guía.
+              Desde cualquier sección, el botón <b className="text-slate-200">?</b> de la cabecera abre su guía en un panel a la derecha, para seguirla mientras trabajas.
             </p>
             <button onClick={() => setPopupBlocked(!printGuide())}
               className="mt-4 inline-flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-sm font-semibold text-emerald-300 hover:bg-emerald-500/20">

@@ -17,8 +17,16 @@ Aprender a usar cada sección de la app sin salir de ella: textos paso a paso, v
 - En cada página: la sección a la que pertenece, la fecha de **Actualizado el**, el vídeo (si lo tiene) y el texto. **Ir a la sección** te lleva a esa parte de la app.
 - En el índice de la izquierda, **Descargar PDF** (también en la portada del índice, **Descargar la guía en PDF**).
 
-## Tarea: abrir la guía de la sección en la que estás
-Pulsa el botón **?** de la cabecera, junto al nombre de la sección. Se abre su página de la guía. Para volver, usa **Ir a la sección** o el menú.
+## Tarea: seguir la guía mientras trabajas
+Pulsa el botón **?** de la cabecera, junto al nombre de la sección. A la derecha se abre un **panel con la guía de esa sección** y la sección se estrecha para dejarle sitio: puedes leer y ver el vídeo mientras haces la tarea.
+
+- **Vídeo**: queda fijo arriba mientras bajas por el texto. **Ocultar vídeo** deja solo el texto; **Ventana flotante** lo saca a una ventana pequeña que sigue visible aunque cierres el panel.
+- **Ancho**: arrastra el borde izquierdo del panel (doble clic para volver al ancho normal).
+- **Varias guías en la sección** (por ejemplo, Traficar desde carpeta): elige la tarea en el desplegable de arriba.
+- **Enlaces**: se abren en el mismo panel; la flecha **Atrás** vuelve a la página anterior.
+- **Abrir en pantalla completa** (icono de ampliar) lleva a la página Guía.
+- Si cambias de sección con el panel abierto, carga la guía de la nueva sección.
+- Se cierra con la **X**, con **Esc** o volviendo a pulsar **?**. La app recuerda si lo dejaste abierto y su ancho.
 
 ## Tarea: buscar cómo hacer algo
 1. Entra en **Guía** desde el menú.
